@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asistent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Asistent</h1>
+    <label>
+      Model
+      <select id="model">
+        <option value="auto">Auto</option>
+      </select>
+    </label>
+    <button id="nova" type="button">Nová konverzace</button>
+  </header>
+
+  <main id="konverzace">
+    <p class="uvod">Napiš zprávu. Všechno běží jen na tvém počítači.</p>
+  </main>
+
+  <form id="formular">
+    <textarea id="vstup" rows="2" placeholder="Napiš zprávu… (Enter = odeslat, Shift+Enter = nový řádek)"></textarea>
+    <button id="odeslat" type="submit">Odeslat</button>
+  </form>
+
+  <script src="app.js"></script>
+</body>
+</html>

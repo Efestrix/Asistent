@@ -1,0 +1,97 @@
+/* Vzhled stránky */
+:root {
+  --pozadi: #f6f5f2;
+  --panel: #ffffff;
+  --text: #1f1f1f;
+  --tlumeny: #6b6b6b;
+  --akcent: #2f6f5e;
+  --ja: #e3efe9;
+  --okraj: #dedbd4;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--pozadi);
+  color: var(--text);
+  font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--okraj);
+}
+
+h1 { font-size: 20px; margin: 0 auto 0 0; }
+
+select, button, textarea { font: inherit; }
+
+select, textarea {
+  border: 1px solid var(--okraj);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  background: var(--akcent);
+  color: white;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: wait; }
+#nova { background: transparent; color: var(--akcent); border: 1px solid var(--akcent); }
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.uvod { color: var(--tlumeny); text-align: center; }
+
+.zprava {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--okraj);
+  white-space: pre-wrap;      /* zachová nové řádky z odpovědi */
+  overflow-wrap: anywhere;
+}
+.zprava.ja { background: var(--ja); align-self: flex-end; max-width: 80%; }
+.zprava.chyba { border-color: #c0392b; color: #c0392b; }
+.zprava .kdo { display: block; font-size: 13px; color: var(--tlumeny); margin-bottom: 4px; }
+.zprava pre {
+  background: #1f1f1f;
+  color: #f1f1f1;
+  padding: 10px;
+  border-radius: 8px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+form {
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px 20px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+}
+textarea { flex: 1; resize: vertical; }
