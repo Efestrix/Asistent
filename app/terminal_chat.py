@@ -1,8 +1,9 @@
 # Jednoduchý chat v terminálu. Spuštění (ze složky F:\AI\Asistent):
 #   .venv\Scripts\python -m app.terminal_chat
 from app.ollama_klient import OllamaChyba, posli_chat
+from app.smerovac import vyber_model
 
-MODEL = "qwen3:4b"
+MODEL = "auto"  # "auto" = model vybere směrovač, nebo napiš konkrétní, např. "gemma3:4b"
 
 
 def main():
@@ -17,15 +18,16 @@ def main():
             continue  # prázdnou zprávu modelu neposíláme
 
         historie.append({"role": "user", "content": text})
+        model = vyber_model(text) if MODEL == "auto" else MODEL
         try:
-            odpoved = posli_chat(MODEL, historie)
+            odpoved = posli_chat(model, historie)
         except OllamaChyba as chyba:
             print(f"[Chyba] {chyba}")
             historie.pop()  # zprávu, na kterou nepřišla odpověď, zapomeneme
             continue
 
         historie.append({"role": "assistant", "content": odpoved})
-        print(f"\n{MODEL}: {odpoved}")
+        print(f"\n{model}: {odpoved}")
 
 
 if __name__ == "__main__":
