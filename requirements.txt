@@ -1,0 +1,5 @@
+# Balíčky, které náš projekt potřebuje (nainstaluje je: pip install -r requirements.txt)
+fastapi    # webový server – přijímá zprávy z prohlížeče
+uvicorn    # program, který server skutečně spustí
+httpx      # posílá požadavky Ollamě (jako prohlížeč, ale z Pythonu)
+pytest     # spouští testy
