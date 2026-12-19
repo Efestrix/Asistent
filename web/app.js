@@ -34,10 +34,28 @@ function bezpecnyText(text) {
   return div.innerHTML;
 }
 
-// Bloky ```kód``` zobrazí jako tmavý rámeček.
+// Bloky ```kód``` zobrazí jako tmavý rámeček, ve zbytku textu převede vzorce (matematika.js).
 function naformatuj(text) {
+  // split s (...) v regulárním výrazu vrátí střídavě: text, kód, text, kód, …
   // \n* kolem bloku: prázdné řádky před a za rámečkem zahodíme, jinak by tam byla velká mezera
-  return bezpecnyText(text).replace(/\n*```[\w+#-]*\n?([\s\S]*?)```\n*/g, "<pre><code>$1</code></pre>");
+  const casti = text.split(/\n*```[\w+#-]*\n?([\s\S]*?)```\n*/);
+  return casti
+    .map((cast, i) => {
+      const bezpecne = bezpecnyText(cast);
+      return i % 2 === 1 ? `<pre><code>${bezpecne}</code></pre>` : zakladniMarkdown(prevedVzorce(bezpecne));
+    })
+    .join("");
+}
+
+// Modely formátují text „Markdownem“: **tučně**, ## nadpis, * odrážka, `kód`.
+// Převedeme to nejčastější na HTML, ať tam nejsou vidět hvězdičky.
+function zakladniMarkdown(html) {
+  return html
+    .replace(/^#{1,6}\s+(.+)$/gm, '<strong class="nadpis">$1</strong>') // ## Nadpis
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")                    // **tučně**
+    .replace(/^(\s*)[*-]\s+/gm, "$1• ")                                   // * odrážka
+    .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, "$1<em>$2</em>")   // *kurzíva*
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>");                          // `kód`
 }
 
 function pridejZpravu(trida, kdo, text) {
