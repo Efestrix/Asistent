@@ -64,6 +64,56 @@ def test_seznam_modelu(monkeypatch):
     assert r.json() == ["qwen3:4b", "gemma3:4b"]
 
 
+@pytest.fixture
+def docasna_data(monkeypatch, tmp_path):
+    """Konverzace se v testech ukládají do dočasné složky, ne do skutečné data/."""
+    monkeypatch.setattr(server, "SLOZKA_KONVERZACE", tmp_path)
+    return tmp_path
+
+
+ZPRAVY = [{"role": "user", "content": "Jak se peče chleba v troubě doma bez domácí pekárny?"},
+          {"role": "assistant", "content": "Takhle…"}]
+
+
+def test_ulozit_a_nacist_konverzaci(docasna_data):
+    r = klient.put("/api/konverzace/abc-1", json={"zpravy": ZPRAVY})
+    assert r.status_code == 200
+    r = klient.get("/api/konverzace/abc-1")
+    assert r.json()["zpravy"] == ZPRAVY
+
+
+def test_nazev_je_zacatek_prvni_zpravy(docasna_data):
+    klient.put("/api/konverzace/abc-1", json={"zpravy": ZPRAVY})
+    polozka = klient.get("/api/konverzace").json()[0]
+    assert polozka["id"] == "abc-1"
+    assert polozka["nazev"] == "Jak se peče chleba v troubě doma bez dom…"
+    assert polozka["datum"]  # datum se doplní samo
+
+
+def test_jmeno_modelu_se_ulozi_ale_ollama_ho_nedostane(docasna_data, falesna_ollama):
+    zpravy = [{"role": "user", "content": "Ahoj"}, {"role": "assistant", "content": "Čau", "model": "gemma3:4b"},
+              {"role": "user", "content": "Jak se máš?"}]
+    klient.put("/api/konverzace/abc-1", json={"zpravy": zpravy})
+    assert klient.get("/api/konverzace/abc-1").json()["zpravy"][1]["model"] == "gemma3:4b"
+
+    klient.post("/api/chat", json={"model": "qwen3:4b", "zpravy": zpravy})
+    assert falesna_ollama["zpravy"][1] == {"role": "assistant", "content": "Čau"}
+
+
+def test_neexistujici_konverzace_je_404(docasna_data):
+    assert klient.get("/api/konverzace/neni").status_code == 404
+
+
+def test_nebezpecne_id_je_400(docasna_data):
+    assert klient.put("/api/konverzace/a..b", json={"zpravy": ZPRAVY}).status_code == 400
+
+
+def test_smazat_konverzaci(docasna_data):
+    klient.put("/api/konverzace/abc-1", json={"zpravy": ZPRAVY})
+    assert klient.delete("/api/konverzace/abc-1").status_code == 200
+    assert klient.get("/api/konverzace").json() == []
+
+
 def test_hlavni_stranka():
     r = klient.get("/")
     assert r.status_code == 200

@@ -6,7 +6,10 @@ const formular = document.getElementById("formular");
 const vstup = document.getElementById("vstup");
 const tlacitkoOdeslat = document.getElementById("odeslat");
 
+const seznamKonverzaci = document.getElementById("seznam");
+
 let historie = []; // celá konverzace, posíláme ji serveru pokaždé celou
+let aktualniId = crypto.randomUUID(); // náhodné id = název souboru na disku
 
 // Načte seznam stažených modelů z Ollamy do výběru.
 async function nactiModely() {
@@ -67,16 +70,18 @@ async function odesli() {
     cekani.remove();
     if (!odpoved.ok) throw new Error(data.detail);
 
-    historie.push({ role: "assistant", content: data.odpoved });
+    historie.push({ role: "assistant", content: data.odpoved, model: data.model });
     pridejZpravu("", data.model, data.odpoved);
   } catch (chyba) {
     cekani.remove();
     historie.pop(); // zprávu bez odpovědi zapomeneme
     pridejZpravu("chyba", "Chyba", chyba.message);
+    return;
   } finally {
     tlacitkoOdeslat.disabled = false;
     vstup.focus();
   }
+  await ulozKonverzaci(); // sem se dostaneme jen když odpověď přišla
 }
 
 formular.addEventListener("submit", (udalost) => {
@@ -92,9 +97,67 @@ vstup.addEventListener("keydown", (udalost) => {
   }
 });
 
-document.getElementById("nova").addEventListener("click", () => {
+// ---------- Historie konverzací ----------
+
+// Uloží aktuální konverzaci na disk (přes server) a obnoví seznam vlevo.
+async function ulozKonverzaci() {
+  // Ukládá se i jméno modelu u každé odpovědi, aby bylo vidět i po znovuotevření
+  await fetch(`/api/konverzace/${aktualniId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ zpravy: historie }),
+  });
+  await nactiSeznam();
+}
+
+// Načte seznam uložených konverzací do panelu vlevo.
+async function nactiSeznam() {
+  const polozky = await (await fetch("/api/konverzace")).json();
+  seznamKonverzaci.innerHTML = "";
+
+  for (const polozka of polozky) {
+    const li = document.createElement("li");
+    if (polozka.id === aktualniId) li.classList.add("aktivni");
+    li.innerHTML = `<span class="nazev" title="${bezpecnyText(polozka.datum)}">${bezpecnyText(polozka.nazev)}</span>
+                    <button class="smazat" type="button" title="Smazat">×</button>`;
+    li.querySelector(".nazev").addEventListener("click", () => otevriKonverzaci(polozka.id));
+    li.querySelector(".smazat").addEventListener("click", () => smazKonverzaci(polozka));
+    seznamKonverzaci.appendChild(li);
+  }
+}
+
+// Otevře uloženou konverzaci a vykreslí její zprávy.
+async function otevriKonverzaci(id) {
+  const odpoved = await fetch(`/api/konverzace/${id}`);
+  if (!odpoved.ok) return;
+  const data = await odpoved.json();
+
+  aktualniId = id;
+  historie = data.zpravy;
+  konverzace.innerHTML = "";
+  for (const zprava of historie) {
+    if (zprava.role === "user") pridejZpravu("ja", "Ty", zprava.content);
+    else pridejZpravu("", zprava.model || "asistent", zprava.content);
+  }
+  await nactiSeznam();
+}
+
+async function smazKonverzaci(polozka) {
+  if (!confirm(`Smazat konverzaci „${polozka.nazev}“?`)) return;
+  await fetch(`/api/konverzace/${polozka.id}`, { method: "DELETE" });
+  if (polozka.id === aktualniId) novaKonverzace();
+  await nactiSeznam();
+}
+
+function novaKonverzace() {
   historie = [];
+  aktualniId = crypto.randomUUID();
   konverzace.innerHTML = '<p class="uvod">Nová konverzace. Napiš zprávu.</p>';
-});
+  nactiSeznam();
+  vstup.focus();
+}
+
+document.getElementById("nova").addEventListener("click", novaKonverzace);
 
 nactiModely();
+nactiSeznam();

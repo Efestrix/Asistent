@@ -50,7 +50,43 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.5; cursor: wait; }
-#nova { background: transparent; color: var(--akcent); border: 1px solid var(--akcent); }
+#nova { background: transparent; color: var(--akcent); border: 1px solid var(--akcent); width: 100%; }
+
+/* Rozložení: vlevo panel s konverzacemi, vpravo chat */
+.obsah { flex: 1; display: flex; min-height: 0; }
+.chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+aside {
+  width: 260px;
+  padding: 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--okraj);
+  overflow-y: auto;
+}
+
+#seznam { list-style: none; margin: 12px 0 0; padding: 0; }
+#seznam li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#seznam li:hover { background: var(--pozadi); }
+#seznam li.aktivni { background: var(--ja); }
+#seznam .nazev {
+  flex: 1;
+  padding: 8px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;   /* dlouhý název skončí třemi tečkami */
+}
+#seznam .smazat {
+  background: transparent;
+  color: var(--tlumeny);
+  padding: 4px 10px;
+  visibility: hidden;
+}
+#seznam li:hover .smazat { visibility: visible; }
 
 main {
   flex: 1;

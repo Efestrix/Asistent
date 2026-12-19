@@ -15,17 +15,25 @@
         <option value="auto">Auto</option>
       </select>
     </label>
-    <button id="nova" type="button">Nová konverzace</button>
   </header>
 
-  <main id="konverzace">
-    <p class="uvod">Napiš zprávu. Všechno běží jen na tvém počítači.</p>
-  </main>
+  <div class="obsah">
+    <aside id="panel">
+      <button id="nova" type="button">+ Nová konverzace</button>
+      <ul id="seznam"></ul>
+    </aside>
 
-  <form id="formular">
-    <textarea id="vstup" rows="2" placeholder="Napiš zprávu… (Enter = odeslat, Shift+Enter = nový řádek)"></textarea>
-    <button id="odeslat" type="submit">Odeslat</button>
-  </form>
+    <section class="chat">
+      <main id="konverzace">
+        <p class="uvod">Napiš zprávu. Všechno běží jen na tvém počítači.</p>
+      </main>
+
+      <form id="formular">
+        <textarea id="vstup" rows="2" placeholder="Napiš zprávu… (Enter = odeslat, Shift+Enter = nový řádek)"></textarea>
+        <button id="odeslat" type="submit">Odeslat</button>
+      </form>
+    </section>
+  </div>
 
   <script src="app.js"></script>
 </body>
