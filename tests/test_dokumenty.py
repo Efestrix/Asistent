@@ -138,3 +138,96 @@ def test_pridej_kontext_doplni_posledni_zpravu():
 
 def test_hranice_kratkeho_dokumentu():
     assert MAX_ZNAKU_CELY == 8000
+
+
+# ---------- 8b: dlouhé dokumenty ----------
+from app.dokumenty import najdi_kousky, rozsekej
+
+
+def test_rozsekej_velikost_a_prekryv():
+    text = " ".join(f"slovo{i}" for i in range(600))  # ~4800 znaků
+    kousky = rozsekej([{"strana": 3, "text": text}], velikost=800, prekryv=150)
+    assert len(kousky) > 5
+    assert all(len(k["text"]) <= 800 for k in kousky)
+    assert all(k["strana"] == 3 for k in kousky)
+    # konec jednoho kousku se opakuje na začátku dalšího (aby se věta nerozsekla bez kontextu)
+    assert kousky[0]["text"][-50:].split()[-1] in kousky[1]["text"]
+    # žádné slovo se neztratí
+    assert all(f"slovo{i}" in " ".join(k["text"] for k in kousky) for i in range(600))
+
+
+def test_rozsekej_nerozdeli_slovo():
+    kousky = rozsekej([{"strana": None, "text": "abc " * 500}], velikost=100, prekryv=20)
+    assert all(k["text"].split() and set(k["text"].split()) == {"abc"} for k in kousky)
+
+
+def test_rozsekej_zachova_strany():
+    kousky = rozsekej([{"strana": 1, "text": "Jedna."}, {"strana": 2, "text": "Dva."}])
+    assert [(k["strana"], k["text"]) for k in kousky] == [(1, "Jedna."), (2, "Dva.")]
+
+
+def test_najdi_kousky_podle_podobnosti():
+    kousky = [{"text": "psi", "vektor": [1, 0]}, {"text": "kočky", "vektor": [0, 1]},
+              {"text": "spíš psi", "vektor": [0.9, 0.3]}]
+    nalezene = najdi_kousky([1, 0], kousky, pocet=2)
+    assert [k["text"] for k in nalezene] == ["psi", "spíš psi"]
+
+
+SLOVA = ["pes", "kočka", "auto"]
+
+
+def falesny_embed(volani):
+    """Otisk = kolikrát text obsahuje pes/kočka/auto (+ malé číslo, aby vektor nebyl nulový)."""
+    def embed(texty):
+        volani.append(list(texty))
+        return [[t.lower().count(s) + 0.01 for s in SLOVA] for t in texty]
+    return embed
+
+
+def dlouhy_text():
+    # odstavce delší než jeden kousek (800 znaků), ať jsou kousky „čisté“
+    odstavce = ["Pes je věrné zvíře. Pes štěká. " * 40, "Kočka spí na gauči. Kočka přede. " * 40,
+                "Auto jede po dálnici. Auto troubí. " * 40] * 5
+    return "\n\n".join(odstavce)
+
+
+def test_dlouhy_dokument_rezim_hledani(tmp_path):
+    volani = []
+    meta = pridej_dokument("konv-1", "skripta.txt", dlouhy_text().encode(), tmp_path, embed=falesny_embed(volani))
+    assert meta["rezim"] == "hledani"
+    assert sum(len(v) for v in volani) > 10        # otisky dostaly všechny kousky
+    assert all(len(v) <= 32 for v in volani)       # po dávkách, ne všechno najednou
+
+
+def test_kontext_dlouheho_obsahuje_jen_nalezene_kousky(tmp_path):
+    embed = falesny_embed([])
+    pridej_dokument("konv-1", "skripta.txt", dlouhy_text().encode(), tmp_path, embed=embed)
+    text, zdroje = kontext_dokumentu("konv-1", "Co dělá kočka?", tmp_path, embed=embed)
+    # kousek na hranici odstavců může chytit i kus věty o autu, ale převažovat musí kočka
+    assert text.count("Kočka") > 5 * text.count("Auto")
+    assert len(text) < 6000                        # jen pár kousků, ne celý dokument
+    assert zdroje and all(z["nazev"] == "skripta.txt" for z in zdroje)
+
+
+def test_zdroje_obsahuji_stranu_pdf(tmp_path):
+    embed = falesny_embed([])
+    stranky = ["pes " * 600, "kocka " * 600, "auto " * 600, "auto " * 600]  # ASCII kvůli PDF písmu
+    pridej_dokument("konv-1", "kniha.pdf", vytvor_pdf(stranky), tmp_path, embed=embed)
+    _, zdroje = kontext_dokumentu("konv-1", "kocka", tmp_path, embed=lambda t: [[0.01, 1, 0.01]] * len(t))
+    assert {"nazev": "kniha.pdf", "strana": 2} in zdroje
+
+
+def test_kratky_a_dlouhy_dohromady(tmp_path):
+    embed = falesny_embed([])
+    pridej_dokument("konv-1", "ukol.txt", "Odevzdat v pátek.".encode(), tmp_path, embed=embed)
+    pridej_dokument("konv-1", "skripta.txt", dlouhy_text().encode(), tmp_path, embed=embed)
+    text, _ = kontext_dokumentu("konv-1", "Co dělá pes?", tmp_path, embed=embed)
+    assert "Odevzdat v pátek." in text
+    assert "Pes" in text
+
+
+def test_kratky_dokument_otisky_nepocita(tmp_path):
+    volani = []
+    pridej_dokument("konv-1", "ukol.txt", b"kratky", tmp_path, embed=falesny_embed(volani))
+    kontext_dokumentu("konv-1", "otazka", tmp_path, embed=falesny_embed(volani))
+    assert volani == []

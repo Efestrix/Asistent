@@ -283,6 +283,25 @@ def test_smazani_konverzace_smaze_i_dokumenty(docasna_data):
     assert klient.get("/api/konverzace/konv-1/dokumenty").json() == []
 
 
+def test_dlouhy_dokument_bez_modelu_otisku_je_503(monkeypatch):
+    def rozbity_embed(texty):
+        raise OllamaChyba("Model bge-m3 není nainstalovaný. Stáhni ho: ollama pull bge-m3")
+
+    monkeypatch.setattr(server, "posli_embed", rozbity_embed)
+    r = nahraj("konv-1", "skripta.txt", ("slovo " * 3000).encode())
+    assert r.status_code == 503
+    assert "bge-m3" in r.json()["detail"]
+
+
+def test_chat_s_dlouhym_dokumentem_vrati_zdroje(falesna_ollama, monkeypatch):
+    monkeypatch.setattr(server, "posli_embed", lambda texty: [[1.0, 0.0]] * len(texty))
+    nahraj("konv-1", "skripta.txt", ("slovo " * 3000).encode())
+    r = klient.post("/api/chat", json={"model": "gemma3:4b", "konverzace_id": "konv-1",
+                                       "zpravy": [{"role": "user", "content": "O čem to je?"}]})
+    assert r.json()["zdroje"] == [{"nazev": "skripta.txt", "strana": None}]
+    assert "Úryvek z dokumentu skripta.txt" in falesna_ollama["zpravy"][-1]["content"]
+
+
 def test_hlavni_stranka():
     r = klient.get("/")
     assert r.status_code == 200
