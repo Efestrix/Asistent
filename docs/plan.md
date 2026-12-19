@@ -107,3 +107,19 @@
 
 - [ ] Testy: mapování polí z ddgs; prázdné výsledky → []; výjimka hledače → `HledaniChyba`; `pridej_zdroje` obsahuje odkazy i otázku a nemění původní seznam; server s `web=true` pošle Ollamě zdroje a vrátí je; bez `web` se nehledá; chyba hledání → 503; Rada s webem.
 - [ ] Implementace, PASS; přepínač Web a seznam zdrojů na stránce. Ověřit v prohlížeči. Commit.
+
+### Lekce 8: Dokumenty (8a přikládání a krátké, 8b chytré hledání)
+
+**Files:** Create `app/dokumenty.py`, `tests/test_dokumenty.py`; Modify `requirements.txt`, `app/ollama_klient.py`, `app/server.py`, `tests/test_ollama_klient.py`, `tests/test_server.py`, `web/*`
+
+**Interfaces – Produces:**
+- `class DokumentChyba(Exception)`; `precti_soubor(nazev: str, obsah: bytes) -> list[dict]` – strany `{"strana": int | None, "text": str}`.
+- `rozsekej(strany, velikost=800, prekryv=150) -> list[dict]` – kousky `{"text", "strana"}`.
+- `najdi_kousky(vektor_otazky, kousky, pocet=4) -> list[dict]` (kosinová podobnost).
+- `pridej_dokument(konverzace_id, nazev, obsah, slozka, embed) -> dict` (meta: id, nazev, stran, rezim "cely"|"hledani"); `seznam_dokumentu(konverzace_id, slozka)`, `smaz_dokument(...)`, `smaz_vse(konverzace_id, slozka)`.
+- `kontext_dokumentu(konverzace_id, otazka, slozka, embed) -> (text, zdroje)`; `pridej_kontext(zpravy, text) -> list[dict]`.
+- Ollama: `posli_embed(texty: list[str], model="bge-m3", http=None) -> list[list[float]]`; `posli_chat` posílá `options.num_ctx = 8192`.
+- API: `GET/POST /api/konverzace/{id}/dokumenty` (POST tělo `{nazev, data_base64}`), `DELETE /api/konverzace/{id}/dokumenty/{dok_id}`; chat a Rada přijímají `konverzace_id`.
+
+- [ ] 8a testy: TXT (UTF-8 i cp1250), DOCX, PDF po stranách; nepodporovaný typ a PDF bez textu → `DokumentChyba`; krátký dokument → režim "cely" a celý text v kontextu; API nahrání/seznam/smazání; chat s `konverzace_id` pošle text modelu. Implementace, 📎 na stránce, commit.
+- [ ] 8b testy: `rozsekej` (velikost, překryv, strana), `najdi_kousky`, dlouhý dokument → režim "hledani" a v kontextu jen nalezené kousky + zdroje se stranou; `posli_embed`; chyba embeddingu → 503. Implementace, ověřit v prohlížeči, commit.

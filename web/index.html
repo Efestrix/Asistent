@@ -44,11 +44,15 @@
     </aside>
 
     <section class="chat">
+      <div id="dokumenty-lista"></div>
       <main id="konverzace">
         <p class="uvod">Napiš zprávu. Všechno běží jen na tvém počítači.</p>
       </main>
 
       <form id="formular">
+        <!-- skryté pole pro výběr souboru; otevírá ho tlačítko 📎 -->
+        <input type="file" id="soubor" accept=".pdf,.docx,.txt,.md" hidden>
+        <button type="button" id="priloz" class="vedlejsi" title="Přiložit dokument (PDF, Word, TXT)">📎</button>
         <textarea id="vstup" rows="2" placeholder="Napiš zprávu… (Enter = odeslat, Shift+Enter = nový řádek)"></textarea>
         <button id="odeslat" type="submit">Odeslat</button>
       </form>

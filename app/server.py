@@ -7,10 +7,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import base64
+import binascii
+
 from app import historie
+from app.dokumenty import (DokumentChyba, kontext_dokumentu, pridej_dokument, pridej_kontext,
+                           seznam_dokumentu, smaz_dokument, smaz_vse)
 from app.osobnosti import nacti_osobnosti, pridej_instrukce, uloz_osobnosti
 from app.rada import porad_se
-from app.ollama_klient import OllamaChyba, posli_chat, seznam_modelu
+from app.ollama_klient import OllamaChyba, posli_chat, posli_embed, seznam_modelu
 from app.smerovac import vyber_model
 from app.web_hledani import HledaniChyba, hledej, pridej_zdroje
 
@@ -19,6 +24,8 @@ SLOZKA_PROJEKTU = Path(__file__).parent.parent
 SLOZKA_WEB = SLOZKA_PROJEKTU / "web"
 SLOZKA_DATA = SLOZKA_PROJEKTU / "data"            # tady leží osobnosti.json
 SLOZKA_KONVERZACE = SLOZKA_DATA / "konverzace"
+SLOZKA_DOKUMENTY = SLOZKA_DATA / "dokumenty"
+MAX_VELIKOST_DOKUMENTU = 30 * 1024 * 1024  # 30 MB
 DELKA_NAZVU = 40
 MODELY_RADY = ["gemma3:4b", "qwen3:4b", "qwen2.5-coder:3b"]  # kdo zasedá v Radě
 
@@ -37,32 +44,49 @@ class ChatPozadavek(BaseModel):
     """Co nám posílá prohlížeč."""
     model: str
     zpravy: list[Zprava]
-    web: bool = False  # zapnutý přepínač Web = nejdřív hledat na internetu
+    web: bool = False                  # zapnutý přepínač Web = nejdřív hledat na internetu
+    konverzace_id: str | None = None   # podle něj najdeme přiložené dokumenty
 
 
 class RadaPozadavek(BaseModel):
     zpravy: list[Zprava]
     web: bool = False
+    konverzace_id: str | None = None
 
 
 def _priprav_zpravy(pozadavek):
-    """Společný začátek chatu i Rady: kontrola, převod na slovníky a případně hledání na webu.
+    """Společný začátek chatu i Rady: kontrola, převod na slovníky, dokumenty a hledání na webu.
 
-    Vrací dvojici (zpravy, zdroje) – zdroje jsou None, když se nehledalo.
+    Vrací dvojici (zpravy, zdroje) – zdroje jsou None, když se nic nepřidávalo.
     """
     if not pozadavek.zpravy or not pozadavek.zpravy[-1].content.strip():
         raise HTTPException(status_code=400, detail="Zpráva je prázdná.")
 
+    otazka = pozadavek.zpravy[-1].content
     # z objektů uděláme obyčejné slovníky – Ollama dostane jen roli a text
     zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
-    if not pozadavek.web:
-        return zpravy, None
+    zdroje = None
 
-    try:
-        zdroje = hledej(pozadavek.zpravy[-1].content)
-    except HledaniChyba as chyba:
-        raise HTTPException(status_code=503, detail=str(chyba))
-    return pridej_zdroje(zpravy, zdroje), zdroje
+    if pozadavek.konverzace_id:
+        try:
+            text, zdroje_dok = kontext_dokumentu(pozadavek.konverzace_id, otazka, SLOZKA_DOKUMENTY, embed=posli_embed)
+        except ValueError as chyba:
+            raise HTTPException(status_code=400, detail=str(chyba))
+        except OllamaChyba as chyba:
+            raise HTTPException(status_code=503, detail=str(chyba))
+        if text:
+            zpravy = pridej_kontext(zpravy, text)
+            zdroje = zdroje_dok
+
+    if pozadavek.web:
+        try:
+            zdroje_web = hledej(otazka)
+        except HledaniChyba as chyba:
+            raise HTTPException(status_code=503, detail=str(chyba))
+        zpravy = pridej_zdroje(zpravy, zdroje_web)
+        zdroje = zdroje_web + (zdroje or [])  # webové první – mají čísla [1], [2]…
+
+    return zpravy, zdroje
 
 
 @app.post("/api/chat")
@@ -150,6 +174,48 @@ def uloz_konverzaci(id: str, data: UlozitKonverzaci):
 def smaz_konverzaci(id: str):
     try:
         historie.smaz(id, SLOZKA_KONVERZACE)
+        smaz_vse(id, SLOZKA_DOKUMENTY)  # s konverzací zmizí i její dokumenty
+    except ValueError as chyba:
+        raise HTTPException(status_code=400, detail=str(chyba))
+    return {"ok": True}
+
+
+# ---------- Dokumenty ----------
+
+class NovyDokument(BaseModel):
+    nazev: str
+    data_base64: str  # obsah souboru zakódovaný do textu (base64), aby šel poslat v JSON
+
+
+@app.get("/api/konverzace/{id}/dokumenty")
+def dokumenty_konverzace(id: str):
+    try:
+        return seznam_dokumentu(id, SLOZKA_DOKUMENTY)
+    except ValueError as chyba:
+        raise HTTPException(status_code=400, detail=str(chyba))
+
+
+@app.post("/api/konverzace/{id}/dokumenty")
+def nahraj_dokument(id: str, dokument: NovyDokument):
+    try:
+        obsah = base64.b64decode(dokument.data_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Soubor se nepodařilo přenést (poškozená data).")
+    if len(obsah) > MAX_VELIKOST_DOKUMENTU:
+        raise HTTPException(status_code=400, detail="Soubor je moc velký (max 30 MB).")
+
+    try:
+        return pridej_dokument(id, dokument.nazev, obsah, SLOZKA_DOKUMENTY, embed=posli_embed)
+    except (DokumentChyba, ValueError) as chyba:
+        raise HTTPException(status_code=400, detail=str(chyba))
+    except OllamaChyba as chyba:
+        raise HTTPException(status_code=503, detail=str(chyba))
+
+
+@app.delete("/api/konverzace/{id}/dokumenty/{dokument_id}")
+def odeber_dokument(id: str, dokument_id: str):
+    try:
+        smaz_dokument(id, dokument_id, SLOZKA_DOKUMENTY)
     except ValueError as chyba:
         raise HTTPException(status_code=400, detail=str(chyba))
     return {"ok": True}

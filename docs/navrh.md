@@ -41,3 +41,12 @@ Inspirace: Odysseus (AI pracovní prostor, režim Compare) a OpenUltron (hlasov�
 - Funguje v obyčejném chatu i v Radě.
 - Na internet odchází jen hledaný dotaz, nikdy historie ani konverzace. Když hledání selže, uživatel uvidí českou chybu s radou vypnout Web.
 - Zvažováno: model rozhodne sám, kdy hledat (zamítnuto – malé modely se pletou, dotazy by odcházely bez vědomí uživatele); Brave/Google API (placené, klíč); vlastní SearXNG (Docker, složité).
+
+## Rozšíření: dokumenty (Lekce 8, 2026-12-19)
+- Tlačítko 📎 u pole na psaní: PDF, Word (.docx), TXT/MD. Dokument patří ke konverzaci (`data/dokumenty/<id konverzace>/`), konverzace jich může mít víc, ✕ ho odebere; smazání konverzace smaže i její dokumenty.
+- Krátký dokument (do `MAX_ZNAKU_CELY` = 8000 znaků, ~2–3 strany) dostane model celý.
+- Dlouhý se při nahrání rozseká na kousky (~800 znaků s překryvem) a každý dostane otisk (embedding) od modelu `bge-m3` (vícejazyčný, umí česky). Ke každé otázce se najdou 4 nejpodobnější kousky (kosinová podobnost) a jen ty dostane model; odpověď ukáže zdroje „soubor, str. X“.
+- Kontext modelů zvětšen na 8192 tokenů (`num_ctx`), aby se vešel dokument i historie.
+- Funguje i s Radou a Webem. Dokumenty se nikam neposílají.
+- Nepodporováno: naskenovaná PDF bez textu (chce OCR), společná knihovna dokumentů.
+- Zvažováno: jen celý text (nezvládne dlouhé), jen RAG (zbytečně složité pro krátké); `nomic-embed-text` (hlavně angličtina).

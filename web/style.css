@@ -164,6 +164,32 @@ select:disabled { opacity: 0.5; }
 .zdroje li { margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zdroje a { color: var(--akcent); }
 
+/* Dokumenty */
+#priloz { padding: 8px 12px; font-size: 18px; }
+#dokumenty-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+#dokumenty-lista:not(:empty) { padding-top: 12px; }
+.stitek {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--okraj);
+  border-radius: 999px;
+  padding: 4px 6px 4px 12px;
+  font-size: 14px;
+}
+.stitek .info { color: var(--tlumeny); }
+.stitek button { background: transparent; color: var(--tlumeny); padding: 0 6px; }
+.stitek.nahravam { opacity: 0.6; }
+
 /* Matematické vzorce */
 .vzorec { font-family: "Cambria Math", "Times New Roman", serif; font-size: 1.08em; }
 .vzorec.blok { display: block; text-align: center; margin: 6px 0; }

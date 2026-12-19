@@ -222,6 +222,67 @@ def test_zdroje_se_ulozi_do_historie(docasna_data):
     assert klient.get("/api/konverzace/abc-1").json()["zpravy"][1]["zdroje"] == ZDROJE
 
 
+import base64
+
+@pytest.fixture(autouse=True)
+def docasne_dokumenty(monkeypatch, tmp_path):
+    slozka = tmp_path / "dokumenty"
+    monkeypatch.setattr(server, "SLOZKA_DOKUMENTY", slozka)
+    return slozka
+
+
+def nahraj(konverzace_id, nazev, obsah):
+    return klient.post(f"/api/konverzace/{konverzace_id}/dokumenty",
+                       json={"nazev": nazev, "data_base64": base64.b64encode(obsah).decode()})
+
+
+def test_nahrat_a_zobrazit_dokument():
+    r = nahraj("konv-1", "ukol.txt", "Spočítej 2 + 2.".encode())
+    assert r.status_code == 200
+    assert r.json()["nazev"] == "ukol.txt"
+    assert r.json()["rezim"] == "cely"
+    assert [d["nazev"] for d in klient.get("/api/konverzace/konv-1/dokumenty").json()] == ["ukol.txt"]
+
+
+def test_chat_dostane_text_dokumentu(falesna_ollama):
+    nahraj("konv-1", "ukol.txt", "Spočítej 2 + 2.".encode())
+    klient.post("/api/chat", json={"model": "gemma3:4b", "konverzace_id": "konv-1",
+                                   "zpravy": [{"role": "user", "content": "Co mám udělat?"}]})
+    posledni = falesna_ollama["zpravy"][-1]["content"]
+    assert "Spočítej 2 + 2." in posledni
+    assert "Co mám udělat?" in posledni
+
+
+def test_chat_bez_dokumentu_nic_nepridava(falesna_ollama):
+    klient.post("/api/chat", json={"model": "gemma3:4b", "konverzace_id": "konv-1",
+                                   "zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert falesna_ollama["zpravy"][-1]["content"] == "Ahoj"
+
+
+def test_nepodporovany_dokument_je_400():
+    r = nahraj("konv-1", "obrazek.png", b"\x89PNG")
+    assert r.status_code == 400
+    assert "nepodporuji" in r.json()["detail"]
+
+
+def test_poskozena_data_jsou_400():
+    r = klient.post("/api/konverzace/konv-1/dokumenty", json={"nazev": "a.txt", "data_base64": "%%%nesmysl"})
+    assert r.status_code == 400
+
+
+def test_smazat_dokument():
+    dok_id = nahraj("konv-1", "ukol.txt", b"A").json()["id"]
+    assert klient.delete(f"/api/konverzace/konv-1/dokumenty/{dok_id}").status_code == 200
+    assert klient.get("/api/konverzace/konv-1/dokumenty").json() == []
+
+
+def test_smazani_konverzace_smaze_i_dokumenty(docasna_data):
+    klient.put("/api/konverzace/konv-1", json={"zpravy": ZPRAVY})
+    nahraj("konv-1", "ukol.txt", b"A")
+    klient.delete("/api/konverzace/konv-1")
+    assert klient.get("/api/konverzace/konv-1/dokumenty").json() == []
+
+
 def test_hlavni_stranka():
     r = klient.get("/")
     assert r.status_code == 200

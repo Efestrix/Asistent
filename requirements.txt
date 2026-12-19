@@ -4,3 +4,5 @@ uvicorn    # program, který server skutečně spustí
 httpx      # posílá požadavky Ollamě (jako prohlížeč, ale z Pythonu)
 pytest     # spouští testy
 ddgs       # hledání na webu přes DuckDuckGo (Lekce 7)
+pypdf      # čtení PDF (Lekce 8)
+python-docx  # čtení Wordu .docx (Lekce 8)

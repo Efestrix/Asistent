@@ -61,9 +61,12 @@ function zakladniMarkdown(html) {
 // Seznam zdrojů z hledání na webu jako klikací odkazy.
 function zdrojeHtml(zdroje) {
   if (!zdroje || zdroje.length === 0) return "";
+  let cislo = 0; // čísla [1], [2]… mají jen webové zdroje (model je v odpovědi používá)
   const polozky = zdroje
-    .map((z, i) => `<li>[${i + 1}] <a href="${bezpecnyText(z.odkaz)}" target="_blank" rel="noopener">` +
-                   `${bezpecnyText(z.nazev || z.odkaz)}</a></li>`)
+    .map((z) => z.odkaz
+      ? `<li>[${++cislo}] <a href="${bezpecnyText(z.odkaz)}" target="_blank" rel="noopener">` +
+        `${bezpecnyText(z.nazev || z.odkaz)}</a></li>`
+      : `<li>📄 ${bezpecnyText(z.nazev)}${z.strana ? `, str. ${z.strana}` : ""}</li>`)
     .join("");
   return `<div class="zdroje"><span class="kdo">Zdroje</span><ol>${polozky}</ol></div>`;
 }
@@ -96,7 +99,7 @@ async function odesli() {
     const odpoved = await fetch(jeRada ? "/api/rada" : "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: vyberModelu.value, zpravy: historie, web: jeWeb }),
+      body: JSON.stringify({ model: vyberModelu.value, zpravy: historie, web: jeWeb, konverzace_id: aktualniId }),
     });
     const data = await odpoved.json();
     cekani.remove();
@@ -207,7 +210,7 @@ async function otevriKonverzaci(id) {
     if (zprava.role === "user") pridejZpravu("ja", "Ty", zprava.content);
     else pridejZpravu("", zprava.model || "asistent", zprava.content, zprava.zdroje);
   }
-  await nactiSeznam();
+  await Promise.all([nactiSeznam(), nactiDokumenty()]);
 }
 
 async function smazKonverzaci(polozka) {
@@ -222,10 +225,71 @@ function novaKonverzace() {
   aktualniId = crypto.randomUUID();
   konverzace.innerHTML = '<p class="uvod">Nová konverzace. Napiš zprávu.</p>';
   nactiSeznam();
+  nactiDokumenty();
   vstup.focus();
 }
 
 document.getElementById("nova").addEventListener("click", novaKonverzace);
+
+// ---------- Dokumenty ----------
+
+const listaDokumentu = document.getElementById("dokumenty-lista");
+const vyberSouboru = document.getElementById("soubor");
+
+// Vykreslí štítky s dokumenty aktuální konverzace.
+async function nactiDokumenty() {
+  const dokumenty = await (await fetch(`/api/konverzace/${aktualniId}/dokumenty`)).json();
+  listaDokumentu.innerHTML = "";
+  for (const dok of dokumenty) {
+    const stitek = document.createElement("span");
+    stitek.className = "stitek";
+    const popis = (dok.stran ? `${dok.stran} str., ` : "") + (dok.rezim === "cely" ? "celý text" : "chytré hledání");
+    stitek.innerHTML = `📄 ${bezpecnyText(dok.nazev)} <span class="info">(${popis})</span>
+                        <button type="button" title="Odebrat">✕</button>`;
+    stitek.querySelector("button").addEventListener("click", async () => {
+      await fetch(`/api/konverzace/${aktualniId}/dokumenty/${dok.id}`, { method: "DELETE" });
+      nactiDokumenty();
+    });
+    listaDokumentu.appendChild(stitek);
+  }
+}
+
+// Přečte soubor v prohlížeči a vrátí jeho obsah jako base64 text.
+function souborNaBase64(soubor) {
+  return new Promise((hotovo, chyba) => {
+    const ctecka = new FileReader();
+    // výsledek vypadá jako "data:application/pdf;base64,JVBERi0..." – chceme jen část za čárkou
+    ctecka.onload = () => hotovo(ctecka.result.split(",")[1]);
+    ctecka.onerror = () => chyba(ctecka.error);
+    ctecka.readAsDataURL(soubor);
+  });
+}
+
+async function nahrajDokument(soubor) {
+  const docasny = document.createElement("span");
+  docasny.className = "stitek nahravam";
+  docasny.textContent = `⏳ Zpracovávám ${soubor.name}…`;
+  listaDokumentu.appendChild(docasny);
+
+  try {
+    const odpoved = await fetch(`/api/konverzace/${aktualniId}/dokumenty`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nazev: soubor.name, data_base64: await souborNaBase64(soubor) }),
+    });
+    if (!odpoved.ok) throw new Error((await odpoved.json()).detail);
+  } catch (chyba) {
+    pridejZpravu("chyba", "Chyba", `${soubor.name}: ${chyba.message}`);
+  } finally {
+    nactiDokumenty();
+  }
+}
+
+document.getElementById("priloz").addEventListener("click", () => vyberSouboru.click());
+vyberSouboru.addEventListener("change", () => {
+  for (const soubor of vyberSouboru.files) nahrajDokument(soubor);
+  vyberSouboru.value = ""; // aby šel stejný soubor vybrat znovu
+});
 
 // ---------- Osobnosti ----------
 
@@ -275,3 +339,4 @@ document.getElementById("formular-osobnosti").addEventListener("submit", async (
 
 nactiModely();
 nactiSeznam();
+nactiDokumenty();
