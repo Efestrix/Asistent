@@ -8,7 +8,7 @@ Inspirace: Odysseus (AI pracovní prostor, režim Compare) a OpenUltron (hlasov�
 
 ## Cíle
 - Webový chat v prohlížeči, spouštěný jedním souborem `start.bat`.
-- Výběr modelu: gemma3:4b, qwen3:4b, qwen2.5-coder:3b, nebo **Auto** (dotaz na kód → coder, jinak qwen3).
+- Výběr modelu: gemma3:4b, qwen3:4b, qwen2.5-coder:3b, nebo **Auto** (dotaz na kód → coder, jinak gemma3; změněno 2026-12-19, protože qwen3 před odpovědí přemýšlí i několik minut).
 - Režim **Rada**: všechny tři modely odpoví postupně, qwen3 odpovědi porovná a sepíše nejlepší.
 - Historie konverzací uložená na externím disku.
 - Vlastní „osobnosti“: instrukce pro každý model (např. „odpovídej česky a stručně“).

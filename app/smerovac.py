@@ -2,7 +2,7 @@
 import re
 
 MODEL_KOD = "qwen2.5-coder:3b"   # model specializovaný na programování
-MODEL_OBECNY = "qwen3:4b"        # model na všechno ostatní
+MODEL_OBECNY = "gemma3:4b"       # model na všechno ostatní (qwen3 dlouho přemýšlí)
 
 # Začátky slov, podle kterých poznáme dotaz na programování.
 # \w* za slovem znamená „a cokoliv dál“, takže "kód" najde i "kódu", "kódování".

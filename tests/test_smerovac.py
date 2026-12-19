@@ -10,7 +10,7 @@ def test_blok_kodu_jde_coderu():
     assert vyber_model("Proč tohle nefunguje?\n```\nprint('ahoj'\n```") == MODEL_KOD
 
 
-def test_obecny_dotaz_jde_qwen3():
+def test_obecny_dotaz_jde_gemme():
     assert vyber_model("Jaké je hlavní město Francie?") == MODEL_OBECNY
 
 
@@ -25,4 +25,4 @@ def test_slovo_uvnitr_jineho_slova_se_nepocita():
 
 def test_modely_jsou_spravne():
     assert MODEL_KOD == "qwen2.5-coder:3b"
-    assert MODEL_OBECNY == "qwen3:4b"
+    assert MODEL_OBECNY == "gemma3:4b"  # qwen3 dlouho přemýšlí, gemma3 odpovídá hned

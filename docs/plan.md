@@ -14,7 +14,7 @@
 
 - Vše leží v `F:\AI\Asistent`; cesty v kódu relativní ke složce projektu (písmeno disku se může změnit).
 - Modely: `gemma3:4b`, `qwen3:4b`, `qwen2.5-coder:3b`.
-- Auto: dotaz na kód → `qwen2.5-coder:3b`, jinak `qwen3:4b`. Rada shrnuje `qwen3:4b`.
+- Auto: dotaz na kód → `qwen2.5-coder:3b`, jinak `gemma3:4b` (původně qwen3, ten ale dlouho přemýšlí). Rada shrnuje `qwen3:4b`.
 - Žádné online služby. Komentáře a texty v UI česky.
 - Minimum závislostí: `fastapi`, `uvicorn`, `httpx`, `pytest`.
 - Testy nikdy nevolají skutečnou Ollamu (podvrhneme odpověď).
