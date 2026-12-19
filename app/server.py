@@ -12,6 +12,7 @@ from app.osobnosti import nacti_osobnosti, pridej_instrukce, uloz_osobnosti
 from app.rada import porad_se
 from app.ollama_klient import OllamaChyba, posli_chat, seznam_modelu
 from app.smerovac import vyber_model
+from app.web_hledani import HledaniChyba, hledej, pridej_zdroje
 
 # Složky počítáme od tohoto souboru, takže fungují, i když se změní písmeno disku.
 SLOZKA_PROJEKTU = Path(__file__).parent.parent
@@ -28,24 +29,48 @@ class Zprava(BaseModel):
     """Jedna zpráva v konverzaci: kdo ji napsal (role) a co (content)."""
     role: str
     content: str
-    model: str | None = None  # který model odpověděl (jen pro historii, Ollamě ho neposíláme)
+    model: str | None = None         # který model odpověděl (jen pro historii, Ollamě ho neposíláme)
+    zdroje: list[dict] | None = None  # odkazy z hledání na webu (jen pro historii)
 
 
 class ChatPozadavek(BaseModel):
     """Co nám posílá prohlížeč."""
     model: str
     zpravy: list[Zprava]
+    web: bool = False  # zapnutý přepínač Web = nejdřív hledat na internetu
+
+
+class RadaPozadavek(BaseModel):
+    zpravy: list[Zprava]
+    web: bool = False
+
+
+def _priprav_zpravy(pozadavek):
+    """Společný začátek chatu i Rady: kontrola, převod na slovníky a případně hledání na webu.
+
+    Vrací dvojici (zpravy, zdroje) – zdroje jsou None, když se nehledalo.
+    """
+    if not pozadavek.zpravy or not pozadavek.zpravy[-1].content.strip():
+        raise HTTPException(status_code=400, detail="Zpráva je prázdná.")
+
+    # z objektů uděláme obyčejné slovníky – Ollama dostane jen roli a text
+    zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
+    if not pozadavek.web:
+        return zpravy, None
+
+    try:
+        zdroje = hledej(pozadavek.zpravy[-1].content)
+    except HledaniChyba as chyba:
+        raise HTTPException(status_code=503, detail=str(chyba))
+    return pridej_zdroje(zpravy, zdroje), zdroje
 
 
 @app.post("/api/chat")
 def chat(pozadavek: ChatPozadavek):
-    if not pozadavek.zpravy or not pozadavek.zpravy[-1].content.strip():
-        raise HTTPException(status_code=400, detail="Zpráva je prázdná.")
+    zpravy, zdroje = _priprav_zpravy(pozadavek)
 
-    posledni_text = pozadavek.zpravy[-1].content
+    posledni_text = pozadavek.zpravy[-1].content  # model vybíráme podle otázky, ne podle výsledků hledání
     model = vyber_model(posledni_text) if pozadavek.model == "auto" else pozadavek.model
-    # z objektů uděláme obyčejné slovníky – Ollama dostane jen roli a text
-    zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
     zpravy = pridej_instrukce(zpravy, model, nacti_osobnosti(SLOZKA_DATA))
 
     try:
@@ -53,23 +78,23 @@ def chat(pozadavek: ChatPozadavek):
     except OllamaChyba as chyba:
         raise HTTPException(status_code=503, detail=str(chyba))
 
-    return {"model": model, "odpoved": odpoved}
-
-
-class RadaPozadavek(BaseModel):
-    zpravy: list[Zprava]
+    vysledek = {"model": model, "odpoved": odpoved}
+    if zdroje is not None:
+        vysledek["zdroje"] = zdroje
+    return vysledek
 
 
 @app.post("/api/rada")
 def rada(pozadavek: RadaPozadavek):
-    if not pozadavek.zpravy or not pozadavek.zpravy[-1].content.strip():
-        raise HTTPException(status_code=400, detail="Zpráva je prázdná.")
-
-    zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
+    zpravy, zdroje = _priprav_zpravy(pozadavek)
     try:
-        return porad_se(zpravy, MODELY_RADY, posli=posli_chat, osobnosti=nacti_osobnosti(SLOZKA_DATA))
+        vysledek = porad_se(zpravy, MODELY_RADY, posli=posli_chat, osobnosti=nacti_osobnosti(SLOZKA_DATA))
     except OllamaChyba as chyba:
         raise HTTPException(status_code=503, detail=str(chyba))
+
+    if zdroje is not None:
+        vysledek["zdroje"] = zdroje
+    return vysledek
 
 
 @app.get("/api/modely")

@@ -165,6 +165,63 @@ def test_rada_vsechny_selzou_je_503(monkeypatch):
     assert r.status_code == 503
 
 
+ZDROJE = [{"nazev": "Počasí Brno", "odkaz": "https://pocasi.cz/brno", "uryvek": "Zítra 10 °C."}]
+
+
+@pytest.fixture
+def falesny_web(monkeypatch):
+    """Místo internetu: zapíše dotaz a vrátí ZDROJE."""
+    dotazy = []
+
+    def falesne_hledani(dotaz):
+        dotazy.append(dotaz)
+        return ZDROJE
+
+    monkeypatch.setattr(server, "hledej", falesne_hledani)
+    return dotazy
+
+
+def test_chat_s_webem_posle_zdroje_modelu_a_vrati_je(falesna_ollama, falesny_web):
+    r = klient.post("/api/chat", json={"model": "gemma3:4b", "web": True,
+                                       "zpravy": [{"role": "user", "content": "Počasí v Brně?"}]})
+    assert falesny_web == ["Počasí v Brně?"]
+    assert "https://pocasi.cz/brno" in falesna_ollama["zpravy"][-1]["content"]
+    assert r.json()["zdroje"] == ZDROJE
+
+
+def test_chat_bez_webu_nehleda(falesna_ollama, falesny_web):
+    r = klient.post("/api/chat", json={"model": "gemma3:4b", "zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert falesny_web == []
+    assert falesna_ollama["zpravy"][-1]["content"] == "Ahoj"
+    assert "zdroje" not in r.json()
+
+
+def test_chyba_hledani_je_503(falesna_ollama, monkeypatch):
+    from app.web_hledani import HledaniChyba
+
+    def rozbite_hledani(dotaz):
+        raise HledaniChyba("Hledání na webu selhalo.")
+
+    monkeypatch.setattr(server, "hledej", rozbite_hledani)
+    r = klient.post("/api/chat", json={"model": "gemma3:4b", "web": True,
+                                       "zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert r.status_code == 503
+    assert "Hledání na webu selhalo" in r.json()["detail"]
+
+
+def test_rada_s_webem(falesna_ollama, falesny_web):
+    r = klient.post("/api/rada", json={"web": True, "zpravy": [{"role": "user", "content": "Počasí v Brně?"}]})
+    assert falesny_web == ["Počasí v Brně?"]
+    assert r.json()["zdroje"] == ZDROJE
+
+
+def test_zdroje_se_ulozi_do_historie(docasna_data):
+    zpravy = [{"role": "user", "content": "Počasí?"},
+              {"role": "assistant", "content": "10 °C [1]", "model": "gemma3:4b", "zdroje": ZDROJE}]
+    klient.put("/api/konverzace/abc-1", json={"zpravy": zpravy})
+    assert klient.get("/api/konverzace/abc-1").json()["zpravy"][1]["zdroje"] == ZDROJE
+
+
 def test_hlavni_stranka():
     r = klient.get("/")
     assert r.status_code == 200

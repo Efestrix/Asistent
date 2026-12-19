@@ -94,3 +94,16 @@
 
 - [ ] Testy: tři modely odpoví → shrnutí dostane všechny tři odpovědi; jeden model vyhodí `OllamaChyba` → je v `chyby`, shrnutí se udělá ze zbylých; všechny selžou → `OllamaChyba`.
 - [ ] Implementace (modely postupně, ne naráz – 8 GB VRAM), PASS. Na stránce přepínač „Rada“ a zobrazení odpovědí pod sebou + shrnutí. Commit.
+
+### Lekce 7: Hledání na webu
+
+**Files:** Create `app/web_hledani.py`, `tests/test_web_hledani.py`; Modify `requirements.txt`, `app/server.py`, `tests/test_server.py`, `web/*`
+
+**Interfaces – Produces:**
+- `class HledaniChyba(Exception)`
+- `hledej(dotaz: str, pocet: int = 5, hledac=None) -> list[dict]` – položky `{"nazev", "odkaz", "uryvek"}`; `hledac(dotaz, max_results)` podvrhují testy.
+- `pridej_zdroje(zpravy: list[dict], vysledky: list[dict]) -> list[dict]` – nový seznam, poslední zpráva uživatele doplněná o očíslované výsledky a pokyn.
+- `POST /api/chat` a `POST /api/rada` přijímají `web: bool = False`; při `web` vrací navíc `zdroje: list[dict]`. `HledaniChyba` → 503.
+
+- [ ] Testy: mapování polí z ddgs; prázdné výsledky → []; výjimka hledače → `HledaniChyba`; `pridej_zdroje` obsahuje odkazy i otázku a nemění původní seznam; server s `web=true` pošle Ollamě zdroje a vrátí je; bez `web` se nehledá; chyba hledání → 503; Rada s webem.
+- [ ] Implementace, PASS; přepínač Web a seznam zdrojů na stránce. Ověřit v prohlížeči. Commit.

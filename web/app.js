@@ -58,11 +58,21 @@ function zakladniMarkdown(html) {
     .replace(/`([^`\n]+)`/g, "<code>$1</code>");                          // `kód`
 }
 
-function pridejZpravu(trida, kdo, text) {
+// Seznam zdrojů z hledání na webu jako klikací odkazy.
+function zdrojeHtml(zdroje) {
+  if (!zdroje || zdroje.length === 0) return "";
+  const polozky = zdroje
+    .map((z, i) => `<li>[${i + 1}] <a href="${bezpecnyText(z.odkaz)}" target="_blank" rel="noopener">` +
+                   `${bezpecnyText(z.nazev || z.odkaz)}</a></li>`)
+    .join("");
+  return `<div class="zdroje"><span class="kdo">Zdroje</span><ol>${polozky}</ol></div>`;
+}
+
+function pridejZpravu(trida, kdo, text, zdroje) {
   konverzace.querySelector(".uvod")?.remove();
   const prvek = document.createElement("div");
   prvek.className = "zprava " + trida;
-  prvek.innerHTML = `<span class="kdo">${bezpecnyText(kdo)}</span>` + naformatuj(text);
+  prvek.innerHTML = `<span class="kdo">${bezpecnyText(kdo)}</span>` + naformatuj(text) + zdrojeHtml(zdroje);
   konverzace.appendChild(prvek);
   konverzace.scrollTop = konverzace.scrollHeight;
   return prvek;
@@ -76,16 +86,17 @@ async function odesli() {
   historie.push({ role: "user", content: text });
   pridejZpravu("ja", "Ty", text);
   const jeRada = prepinacRady.checked;
-  const cekani = pridejZpravu("", "…", jeRada
+  const jeWeb = prepinacWebu.checked;
+  const cekani = pridejZpravu("", "…", (jeWeb ? "Hledám na webu… " : "") + (jeRada
     ? "Rada zasedá… Modely odpovídají jeden po druhém, může to trvat i pár minut."
-    : "Přemýšlím…");
+    : "Přemýšlím…"));
   tlacitkoOdeslat.disabled = true;
 
   try {
     const odpoved = await fetch(jeRada ? "/api/rada" : "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: vyberModelu.value, zpravy: historie }),
+      body: JSON.stringify({ model: vyberModelu.value, zpravy: historie, web: jeWeb }),
     });
     const data = await odpoved.json();
     cekani.remove();
@@ -95,10 +106,10 @@ async function odesli() {
       zobrazRadu(data);
       // do historie ukládáme jen výsledné shrnutí (když se nepovedlo, první odpověď)
       const vysledek = data.shrnuti ?? Object.values(data.odpovedi)[0];
-      historie.push({ role: "assistant", content: vysledek, model: "Rada" });
+      historie.push({ role: "assistant", content: vysledek, model: "Rada", zdroje: data.zdroje });
     } else {
-      historie.push({ role: "assistant", content: data.odpoved, model: data.model });
-      pridejZpravu("", data.model, data.odpoved);
+      historie.push({ role: "assistant", content: data.odpoved, model: data.model, zdroje: data.zdroje });
+      pridejZpravu("", data.model, data.odpoved, data.zdroje);
     }
   } catch (chyba) {
     cekani.remove();
@@ -115,6 +126,7 @@ async function odesli() {
 // ---------- Rada ----------
 
 const prepinacRady = document.getElementById("rada");
+const prepinacWebu = document.getElementById("web");
 
 // Když je zapnutá Rada, výběr modelu nedává smysl (odpovídají všechny).
 prepinacRady.addEventListener("change", () => {
@@ -135,6 +147,7 @@ function zobrazRadu(data) {
   if (data.shrnuti) {
     html += `<div class="shrnuti"><span class="kdo">Shrnutí</span>${naformatuj(data.shrnuti)}</div>`;
   }
+  html += zdrojeHtml(data.zdroje);
   prvek.insertAdjacentHTML("beforeend", html);
   konverzace.scrollTop = konverzace.scrollHeight;
 }
@@ -192,7 +205,7 @@ async function otevriKonverzaci(id) {
   konverzace.innerHTML = "";
   for (const zprava of historie) {
     if (zprava.role === "user") pridejZpravu("ja", "Ty", zprava.content);
-    else pridejZpravu("", zprava.model || "asistent", zprava.content);
+    else pridejZpravu("", zprava.model || "asistent", zprava.content, zprava.zdroje);
   }
   await nactiSeznam();
 }

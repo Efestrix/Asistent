@@ -3,3 +3,4 @@ fastapi    # webový server – přijímá zprávy z prohlížeče
 uvicorn    # program, který server skutečně spustí
 httpx      # posílá požadavky Ollamě (jako prohlížeč, ale z Pythonu)
 pytest     # spouští testy
+ddgs       # hledání na webu přes DuckDuckGo (Lekce 7)
