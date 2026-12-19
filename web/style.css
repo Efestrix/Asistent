@@ -50,7 +50,22 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.5; cursor: wait; }
-#nova { background: transparent; color: var(--akcent); border: 1px solid var(--akcent); width: 100%; }
+#nova { width: 100%; }
+#nova, .vedlejsi { background: transparent; color: var(--akcent); border: 1px solid var(--akcent); }
+
+/* Okno s osobnostmi */
+dialog {
+  border: 1px solid var(--okraj);
+  border-radius: 12px;
+  padding: 20px 24px;
+  width: min(560px, 92vw);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+dialog h2 { margin: 0 0 4px; font-size: 20px; }
+.napoveda { color: var(--tlumeny); font-size: 14px; margin: 0 0 12px; }
+#pole-osobnosti label { display: block; font-weight: 600; margin-top: 12px; font-size: 14px; }
+#pole-osobnosti textarea { width: 100%; margin-top: 4px; }
+.tlacitka { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* Rozložení: vlevo panel s konverzacemi, vpravo chat */
 .obsah { flex: 1; display: flex; min-height: 0; }
@@ -130,7 +145,7 @@ main {
 .vzorec { font-family: "Cambria Math", "Times New Roman", serif; font-size: 1.08em; }
 .vzorec.blok { display: block; text-align: center; margin: 6px 0; }
 
-form {
+#formular {
   display: flex;
   gap: 10px;
   padding: 12px 20px 20px;
@@ -138,4 +153,5 @@ form {
   width: 100%;
   margin: 0 auto;
 }
-textarea { flex: 1; resize: vertical; }
+textarea { resize: vertical; }
+#vstup { flex: 1; }

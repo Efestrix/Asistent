@@ -15,7 +15,21 @@
         <option value="auto">Auto</option>
       </select>
     </label>
+    <button id="otevrit-osobnosti" type="button" class="vedlejsi">Osobnosti</button>
   </header>
+
+  <!-- Okno s nastavením osobností. <dialog> je hotové vyskakovací okno přímo v HTML. -->
+  <dialog id="okno-osobnosti">
+    <form id="formular-osobnosti" method="dialog">
+      <h2>Osobnosti</h2>
+      <p class="napoveda">Instrukce, které model dostane před každou konverzací. Prázdné pole = žádná instrukce.</p>
+      <div id="pole-osobnosti"></div>
+      <div class="tlacitka">
+        <button type="button" id="zavrit-osobnosti" class="vedlejsi">Zavřít</button>
+        <button type="submit">Uložit</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="obsah">
     <aside id="panel">

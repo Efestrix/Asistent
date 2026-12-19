@@ -177,5 +177,51 @@ function novaKonverzace() {
 
 document.getElementById("nova").addEventListener("click", novaKonverzace);
 
+// ---------- Osobnosti ----------
+
+const oknoOsobnosti = document.getElementById("okno-osobnosti");
+const poleOsobnosti = document.getElementById("pole-osobnosti");
+const VSE = "*"; // stejný klíč jako VSE v app/osobnosti.py
+
+// Otevře okno a vyplní pole: jedno pro všechny modely + jedno pro každý model.
+async function otevriOsobnosti() {
+  const ulozene = await (await fetch("/api/osobnosti")).json();
+  const modely = [...vyberModelu.options].map((o) => o.value).filter((v) => v !== "auto");
+
+  poleOsobnosti.innerHTML = "";
+  for (const klic of [VSE, ...modely]) {
+    const label = document.createElement("label");
+    label.textContent = klic === VSE ? "Všechny modely" : klic;
+    const pole = document.createElement("textarea");
+    pole.rows = 2;
+    pole.dataset.model = klic; // data-model="gemma3:4b" – podle toho pole poznáme při ukládání
+    pole.value = ulozene[klic] || "";
+    pole.placeholder = klic === VSE ? "např. Odpovídej vždy česky." : "např. Buď stručný a přátelský.";
+    label.appendChild(pole);
+    poleOsobnosti.appendChild(label);
+  }
+  oknoOsobnosti.showModal();
+}
+
+async function ulozOsobnosti() {
+  const data = {};
+  for (const pole of poleOsobnosti.querySelectorAll("textarea")) {
+    if (pole.value.trim()) data[pole.dataset.model] = pole.value.trim();
+  }
+  await fetch("/api/osobnosti", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+document.getElementById("otevrit-osobnosti").addEventListener("click", otevriOsobnosti);
+document.getElementById("zavrit-osobnosti").addEventListener("click", () => oknoOsobnosti.close());
+document.getElementById("formular-osobnosti").addEventListener("submit", async (udalost) => {
+  udalost.preventDefault();
+  await ulozOsobnosti();
+  oknoOsobnosti.close();
+});
+
 nactiModely();
 nactiSeznam();

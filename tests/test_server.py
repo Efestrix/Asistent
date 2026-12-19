@@ -10,6 +10,15 @@ from app.ollama_klient import OllamaChyba
 klient = TestClient(server.app)
 
 
+@pytest.fixture(autouse=True)
+def docasne_osobnosti(monkeypatch, tmp_path):
+    """autouse = platí pro každý test: osobnosti se čtou z prázdné dočasné složky,
+    takže tvoje skutečné nastavení v data/ testy neovlivní."""
+    slozka = tmp_path / "osobnosti"
+    monkeypatch.setattr(server, "SLOZKA_DATA", slozka)
+    return slozka
+
+
 @pytest.fixture
 def falesna_ollama(monkeypatch):
     """Místo Ollamy zapíše, co dostala, a odpoví 'Ahoj'."""
@@ -112,6 +121,25 @@ def test_smazat_konverzaci(docasna_data):
     klient.put("/api/konverzace/abc-1", json={"zpravy": ZPRAVY})
     assert klient.delete("/api/konverzace/abc-1").status_code == 200
     assert klient.get("/api/konverzace").json() == []
+
+
+def test_osobnosti_ulozit_a_nacist():
+    assert klient.get("/api/osobnosti").json() == {}
+    klient.put("/api/osobnosti", json={"*": "Odpovídej česky.", "gemma3:4b": "Mluv jako pirát."})
+    assert klient.get("/api/osobnosti").json() == {"*": "Odpovídej česky.", "gemma3:4b": "Mluv jako pirát."}
+
+
+def test_chat_posle_instrukce_jako_systemovou_zpravu(falesna_ollama):
+    klient.put("/api/osobnosti", json={"gemma3:4b": "Mluv jako pirát."})
+    klient.post("/api/chat", json={"model": "gemma3:4b", "zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert falesna_ollama["zpravy"] == [{"role": "system", "content": "Mluv jako pirát."},
+                                        {"role": "user", "content": "Ahoj"}]
+
+
+def test_instrukce_jineho_modelu_se_neposlou(falesna_ollama):
+    klient.put("/api/osobnosti", json={"qwen3:4b": "Buď stručný."})
+    klient.post("/api/chat", json={"model": "gemma3:4b", "zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert falesna_ollama["zpravy"] == [{"role": "user", "content": "Ahoj"}]
 
 
 def test_hlavni_stranka():

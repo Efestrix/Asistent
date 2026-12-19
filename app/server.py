@@ -8,13 +8,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import historie
+from app.osobnosti import nacti_osobnosti, pridej_instrukce, uloz_osobnosti
 from app.ollama_klient import OllamaChyba, posli_chat, seznam_modelu
 from app.smerovac import vyber_model
 
 # Složky počítáme od tohoto souboru, takže fungují, i když se změní písmeno disku.
 SLOZKA_PROJEKTU = Path(__file__).parent.parent
 SLOZKA_WEB = SLOZKA_PROJEKTU / "web"
-SLOZKA_KONVERZACE = SLOZKA_PROJEKTU / "data" / "konverzace"
+SLOZKA_DATA = SLOZKA_PROJEKTU / "data"            # tady leží osobnosti.json
+SLOZKA_KONVERZACE = SLOZKA_DATA / "konverzace"
 DELKA_NAZVU = 40
 
 app = FastAPI(title="Lokální AI asistent")
@@ -42,6 +44,7 @@ def chat(pozadavek: ChatPozadavek):
     model = vyber_model(posledni_text) if pozadavek.model == "auto" else pozadavek.model
     # z objektů uděláme obyčejné slovníky – Ollama dostane jen roli a text
     zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
+    zpravy = pridej_instrukce(zpravy, model, nacti_osobnosti(SLOZKA_DATA))
 
     try:
         odpoved = posli_chat(model, zpravy)
@@ -106,6 +109,17 @@ def smaz_konverzaci(id: str):
         historie.smaz(id, SLOZKA_KONVERZACE)
     except ValueError as chyba:
         raise HTTPException(status_code=400, detail=str(chyba))
+    return {"ok": True}
+
+
+@app.get("/api/osobnosti")
+def osobnosti():
+    return nacti_osobnosti(SLOZKA_DATA)
+
+
+@app.put("/api/osobnosti")
+def uloz_nove_osobnosti(data: dict[str, str]):  # slovník model → instrukce
+    uloz_osobnosti(data, SLOZKA_DATA)
     return {"ok": True}
 
 
