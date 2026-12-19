@@ -142,6 +142,29 @@ def test_instrukce_jineho_modelu_se_neposlou(falesna_ollama):
     assert falesna_ollama["zpravy"] == [{"role": "user", "content": "Ahoj"}]
 
 
+def test_rada_vrati_odpovedi_vsech_a_shrnuti(falesna_ollama):
+    r = klient.post("/api/rada", json={"zpravy": [{"role": "user", "content": "Kolik je 2 + 2?"}]})
+    assert r.status_code == 200
+    data = r.json()
+    assert set(data["odpovedi"]) == {"gemma3:4b", "qwen3:4b", "qwen2.5-coder:3b"}
+    assert data["shrnuti"] == "Ahoj"  # falešná Ollama odpovídá vždy „Ahoj“
+    assert data["chyby"] == {}
+
+
+def test_rada_prazdna_zprava_je_400(falesna_ollama):
+    r = klient.post("/api/rada", json={"zpravy": [{"role": "user", "content": " "}]})
+    assert r.status_code == 400
+
+
+def test_rada_vsechny_selzou_je_503(monkeypatch):
+    def rozbita_ollama(model, zpravy):
+        raise OllamaChyba("Ollama neběží.")
+
+    monkeypatch.setattr(server, "posli_chat", rozbita_ollama)
+    r = klient.post("/api/rada", json={"zpravy": [{"role": "user", "content": "Ahoj"}]})
+    assert r.status_code == 503
+
+
 def test_hlavni_stranka():
     r = klient.get("/")
     assert r.status_code == 200

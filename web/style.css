@@ -141,6 +141,23 @@ main {
 .zprava code { background: var(--pozadi); padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
 .zprava pre code { background: none; padding: 0; font-size: inherit; }
 
+/* Rada */
+.prepinac { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.prepinac input { width: 18px; height: 18px; accent-color: var(--akcent); }
+select:disabled { opacity: 0.5; }
+.zprava.rada { white-space: normal; }  /* uvnitř jsou bloky, nové řádky řeší jejich obsah */
+.zprava details {
+  border: 1px solid var(--okraj);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+  font-size: 0.95em;
+}
+.zprava summary { cursor: pointer; color: var(--tlumeny); white-space: normal; }
+.zprava .shrnuti { white-space: pre-wrap; margin-top: 10px; border-top: 1px solid var(--okraj); padding-top: 8px; }
+.chyba-rady { color: #c0392b; font-size: 14px; margin: 4px 0; }
+
 /* Matematické vzorce */
 .vzorec { font-family: "Cambria Math", "Times New Roman", serif; font-size: 1.08em; }
 .vzorec.blok { display: block; text-align: center; margin: 6px 0; }

@@ -75,11 +75,14 @@ async function odesli() {
   vstup.value = "";
   historie.push({ role: "user", content: text });
   pridejZpravu("ja", "Ty", text);
-  const cekani = pridejZpravu("", "…", "Přemýšlím…");
+  const jeRada = prepinacRady.checked;
+  const cekani = pridejZpravu("", "…", jeRada
+    ? "Rada zasedá… Modely odpovídají jeden po druhém, může to trvat i pár minut."
+    : "Přemýšlím…");
   tlacitkoOdeslat.disabled = true;
 
   try {
-    const odpoved = await fetch("/api/chat", {
+    const odpoved = await fetch(jeRada ? "/api/rada" : "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: vyberModelu.value, zpravy: historie }),
@@ -88,8 +91,15 @@ async function odesli() {
     cekani.remove();
     if (!odpoved.ok) throw new Error(data.detail);
 
-    historie.push({ role: "assistant", content: data.odpoved, model: data.model });
-    pridejZpravu("", data.model, data.odpoved);
+    if (jeRada) {
+      zobrazRadu(data);
+      // do historie ukládáme jen výsledné shrnutí (když se nepovedlo, první odpověď)
+      const vysledek = data.shrnuti ?? Object.values(data.odpovedi)[0];
+      historie.push({ role: "assistant", content: vysledek, model: "Rada" });
+    } else {
+      historie.push({ role: "assistant", content: data.odpoved, model: data.model });
+      pridejZpravu("", data.model, data.odpoved);
+    }
   } catch (chyba) {
     cekani.remove();
     historie.pop(); // zprávu bez odpovědi zapomeneme
@@ -100,6 +110,33 @@ async function odesli() {
     vstup.focus();
   }
   await ulozKonverzaci(); // sem se dostaneme jen když odpověď přišla
+}
+
+// ---------- Rada ----------
+
+const prepinacRady = document.getElementById("rada");
+
+// Když je zapnutá Rada, výběr modelu nedává smysl (odpovídají všechny).
+prepinacRady.addEventListener("change", () => {
+  vyberModelu.disabled = prepinacRady.checked;
+});
+
+// Vykreslí výsledek Rady: odpovědi jednotlivých modelů (rozbalovací) a pod nimi shrnutí.
+function zobrazRadu(data) {
+  const prvek = pridejZpravu("rada", "Rada", "");
+  let html = "";
+  for (const [model, text] of Object.entries(data.odpovedi)) {
+    // <details> je rozbalovací blok: <summary> je jeho nadpis, na který se kliká
+    html += `<details><summary>${bezpecnyText(model)}</summary>${naformatuj(text)}</details>`;
+  }
+  for (const [kdo, text] of Object.entries(data.chyby)) {
+    html += `<p class="chyba-rady">${bezpecnyText(kdo)}: ${bezpecnyText(text)}</p>`;
+  }
+  if (data.shrnuti) {
+    html += `<div class="shrnuti"><span class="kdo">Shrnutí</span>${naformatuj(data.shrnuti)}</div>`;
+  }
+  prvek.insertAdjacentHTML("beforeend", html);
+  konverzace.scrollTop = konverzace.scrollHeight;
 }
 
 formular.addEventListener("submit", (udalost) => {

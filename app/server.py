@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app import historie
 from app.osobnosti import nacti_osobnosti, pridej_instrukce, uloz_osobnosti
+from app.rada import porad_se
 from app.ollama_klient import OllamaChyba, posli_chat, seznam_modelu
 from app.smerovac import vyber_model
 
@@ -18,6 +19,7 @@ SLOZKA_WEB = SLOZKA_PROJEKTU / "web"
 SLOZKA_DATA = SLOZKA_PROJEKTU / "data"            # tady leží osobnosti.json
 SLOZKA_KONVERZACE = SLOZKA_DATA / "konverzace"
 DELKA_NAZVU = 40
+MODELY_RADY = ["gemma3:4b", "qwen3:4b", "qwen2.5-coder:3b"]  # kdo zasedá v Radě
 
 app = FastAPI(title="Lokální AI asistent")
 
@@ -52,6 +54,22 @@ def chat(pozadavek: ChatPozadavek):
         raise HTTPException(status_code=503, detail=str(chyba))
 
     return {"model": model, "odpoved": odpoved}
+
+
+class RadaPozadavek(BaseModel):
+    zpravy: list[Zprava]
+
+
+@app.post("/api/rada")
+def rada(pozadavek: RadaPozadavek):
+    if not pozadavek.zpravy or not pozadavek.zpravy[-1].content.strip():
+        raise HTTPException(status_code=400, detail="Zpráva je prázdná.")
+
+    zpravy = [z.model_dump(include={"role", "content"}) for z in pozadavek.zpravy]
+    try:
+        return porad_se(zpravy, MODELY_RADY, posli=posli_chat, osobnosti=nacti_osobnosti(SLOZKA_DATA))
+    except OllamaChyba as chyba:
+        raise HTTPException(status_code=503, detail=str(chyba))
 
 
 @app.get("/api/modely")
